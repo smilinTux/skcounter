@@ -38,6 +38,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+# The tree this script runs from. A deploy export (see resolve_repo) is not a git
+# checkout, so main() swaps in the pinned checkout before anything reads REPO.
 REPO = Path(__file__).resolve().parent.parent
 HOME = Path.home()
 CONFIG_DIR = HOME / ".config" / "skcounter"
@@ -71,6 +73,27 @@ git -C "$src" checkout -q --detach "$revision"
 git -C "$src" reset -q --hard "$revision"
 git -C "$src" clean -qfdx -e node_modules
 """
+
+
+def resolve_repo(tree: Path, local_src: Path | None = None) -> Path:
+    """The git checkout to work from.
+
+    Normally the script's own checkout. `skcapstone deploy` instead installs only
+    ``scripts/`` (no ``.git``) with an ``.sk-tool.json`` naming the pinned commit, but
+    the collector install and install_key() need the whole tree and its git metadata.
+    From such an export, sync this node's ``~/.local/src/skcounter`` (the same checkout
+    every edge uses) to the pinned commit and work from there.
+    """
+    if (tree / ".git").exists():
+        return tree
+    meta = tree / ".sk-tool.json"
+    if not meta.is_file():
+        sys.exit(f"{tree} is neither a git checkout nor a deploy export (.sk-tool.json)")
+    sha = json.loads(meta.read_text()).get("sha", "")
+    if len(sha) != 40:
+        sys.exit(f"{meta} has no pinned commit sha")
+    run(["bash", "-c", SYNC_SCRIPT, "sync", ORIGIN, sha])
+    return local_src or HOME / ".local" / "src" / "skcounter"
 
 
 def pinned_revision() -> str:
@@ -311,6 +334,8 @@ def main() -> None:
                         help="node ids to install without a timer (default: every node reports)")
     args = parser.parse_args()
 
+    global REPO
+    REPO = resolve_repo(REPO)
     nodes = fleet_nodes(args.fleet_home)
     if args.node:
         nodes = [node for node in nodes if node["node_id"] in set(args.node)]
