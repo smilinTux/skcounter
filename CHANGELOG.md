@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `fleet-enroll` runs from a `skcapstone deploy` export (only `scripts/`, no `.git`): it reads the pinned commit from `.sk-tool.json`, syncs `~/.local/src/skcounter` to it and works from there. The hourly `skcounter-fleet-enroll` timer had failed on every run since the deploy pointed it at the export (`git status` exit 128).
 - `fleet-enroll` registers each reporting node's Fleet CronJob object and sets `fleet_object`, so edges publish status to the fleet.
 - Add `fleet-enroll --missing` and an hourly `skcounter-fleet-enroll.timer` on the collector, so a newly admitted fleet node is enrolled without a manual run.
 - Replace the dashboard projection timer with a symlink to the collector's observations: the copy doubled about 1 GB on disk and the edge's 7-day prune deleted it every run.
